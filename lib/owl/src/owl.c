@@ -1634,6 +1634,7 @@ void owl_drag_drop(owl_display *display) {
 		wl_list_for_each(dev, &display->data_devices, link) {
 			if (dev->client == client) {
 				wl_data_device_send_drop(dev->resource);
+				wl_data_device_send_leave(dev->resource);
 				break;
 			}
 		}
