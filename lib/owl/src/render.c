@@ -491,6 +491,23 @@ void owl_surface_release_dmabuf(owl_surface *surface) {
 	if (buffer->resource) wl_buffer_send_release(buffer->resource);
 }
 
+void owl_surface_release_texture(owl_surface *surface) {
+	owl_surface_release_dmabuf(surface);
+	if (!surface->texture_id) return;
+
+	owl_display *display = surface->display;
+	if (!display->headless && 
+            eglMakeCurrent(
+                display->egl_display,
+                EGL_NO_SURFACE,
+                EGL_NO_SURFACE,
+                display->egl_context
+        )) {
+		glDeleteTextures(1, &surface->texture_id);
+	}
+	surface->texture_id = 0;
+}
+
 void owl_dmabuf_buffer_destroy(owl_dmabuf_buffer *buffer) {
 	if (!buffer) return;
 

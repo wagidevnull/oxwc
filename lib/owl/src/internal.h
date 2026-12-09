@@ -5,7 +5,9 @@
 #include <wayland-server-core.h>
 #include <xkbcommon/xkbcommon.h>
 #include <xf86drmMode.h>
+#include <stdarg.h>
 #include <stdbool.h>
+#include <stdio.h>
 #include <stdint.h>
 
 #define OWL_MAX_OUTPUTS 8
@@ -663,7 +665,7 @@ void owl_drag_start(
     owl_surface *icon,
     uint32_t serial
 );
-void owl_drag_update(owl_display *display, double x, double y);
+void owl_drag_update(owl_display *display, uint32_t time, double x, double y);
 void owl_drag_drop(owl_display *display);
 void owl_drag_cancel(owl_display *display);
 
@@ -672,6 +674,15 @@ void owl_dmabuf_cleanup(owl_display *display);
 bool owl_dmabuf_import(owl_display *display, owl_dmabuf_buffer *buffer);
 void owl_dmabuf_buffer_destroy(owl_dmabuf_buffer *buffer);
 void owl_surface_release_dmabuf(owl_surface *surface);
+void owl_surface_release_texture(owl_surface *surface);
+
+typedef struct owl_log {
+	FILE *file;
+	const char *path;
+	long size;
+} owl_log;
+
+void owl_log_write(owl_log *log, const char *fmt, va_list args);
 
 void owl_session_lock_init(owl_display *display);
 void owl_session_lock_cleanup(owl_display *display);

@@ -39,22 +39,39 @@
 #include "ext-session-lock-v1-protocol.h"
 #include <drm_fourcc.h>
 
-static FILE *debug_log = NULL;
+static owl_log debug_log;
 static owl_window *find_window_for_surface(owl_display *display, owl_surface *surface);
 static owl_output *output_from_wl_output(owl_display *display, struct wl_resource *output_resource);
 
+#define OWL_LOG_MAX_BYTES (16L * 1024 * 1024)
+
+void owl_log_write(owl_log *log, const char *fmt, va_list args) {
+	if (log->file && log->size >= OWL_LOG_MAX_BYTES) {
+		char old_path[4096];
+		fclose(log->file);
+		log->file = NULL;
+		snprintf(old_path, sizeof(old_path), "%s.old", log->path);
+		rename(log->path, old_path);
+	}
+	if (!log->file) {
+		log->file = fopen(log->path, "w");
+		log->size = 0;
+		if (!log->file) return;
+	}
+	int written = vfprintf(log->file, fmt, args);
+	if (written > 0) log->size += written;
+	fflush(log->file);
+}
+
 static void debug(const char *fmt, ...) {
-	if (!debug_log) {
+	if (!debug_log.path) {
 		const char *path = getenv("OWL_LOG");
-		debug_log = fopen(path ? path : "/tmp/owl.log", "w");
+		debug_log.path = path ? path : "/tmp/owl.log";
 	}
-	if (debug_log) {
-		va_list args;
-		va_start(args, fmt);
-		vfprintf(debug_log, fmt, args);
-		va_end(args);
-		fflush(debug_log);
-	}
+	va_list args;
+	va_start(args, fmt);
+	owl_log_write(&debug_log, fmt, args);
+	va_end(args);
 }
 
 static int handle_signal(int signal_number, void *data) {
@@ -517,7 +534,7 @@ static void surface_destroy_handler(struct wl_resource *resource) {
 	owl_xwayland_surface_destroyed(display, surface);
 	owl_idle_inhibitor_surface_destroyed(display, surface);
 	owl_pointer_constraints_surface_destroyed(display, surface);
-	owl_surface_release_dmabuf(surface);
+	owl_surface_release_texture(surface);
 
 	if (surface->parent) {
 		wl_list_remove(&surface->child_link);
@@ -605,6 +622,10 @@ static void surface_attach(
 	surface->pending.buffer_x = x;
 	surface->pending.buffer_y = y;
 	surface->pending.buffer_attached = true;
+
+	static int attach_debug = -1;
+	if (attach_debug == -1) attach_debug = getenv("OWL_DEBUG_ATTACH") != NULL;
+	if (!attach_debug) return;
 
 	owl_window *w = find_window_for_surface(surface->display, surface);
 	debug("ATTACH surface=%p window=%p app_id=%s buffer=%p offset=(%d,%d) type=%s\n",
@@ -1547,13 +1568,18 @@ void owl_drag_start(
 	display->current_drag.active = true;
 }
 
-void owl_drag_update(owl_display *display, double x, double y) {
+void owl_drag_update(owl_display *display, uint32_t time, double x, double y) {
 	if (!display->current_drag.active) return;
+
+	owl_surface *target = display->pointer_focus;
+	if (target) {
+		float unscaled = owl_surface_unscaled_factor(target);
+		x *= unscaled;
+		y *= unscaled;
+	}
 
 	display->current_drag.x = x;
 	display->current_drag.y = y;
-
-	owl_surface *target = display->pointer_focus;
 
 	if (target != display->current_drag.focus) {
 		if (display->current_drag.focus && display->current_drag.offer) {
@@ -1591,7 +1617,6 @@ void owl_drag_update(owl_display *display, double x, double y) {
 		owl_data_device *dev;
 		wl_list_for_each(dev, &display->data_devices, link) {
 			if (dev->client == wl_resource_get_client(target->resource)) {
-				uint32_t time = (uint32_t)(display->current_drag.x);
 				wl_data_device_send_motion(dev->resource, time,
 					wl_fixed_from_double(x), wl_fixed_from_double(y));
 				break;
