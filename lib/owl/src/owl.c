@@ -1899,6 +1899,9 @@ static void xdg_toplevel_set_parent(
         struct wl_resource *resource,
         struct wl_resource *parent
     ) {
+	owl_window *window = wl_resource_get_user_data(resource);
+	if (!window) return;
+	window->has_parent = parent != NULL;
 }
 
 static void xdg_toplevel_set_title(
@@ -1972,6 +1975,10 @@ static void xdg_toplevel_set_max_size(
         int32_t width,
         int32_t height
     ) {
+	owl_window *window = wl_resource_get_user_data(resource);
+	if (!window) return;
+	window->max_width = width;
+	window->max_height = height;
 }
 
 static void xdg_toplevel_set_min_size(
@@ -1980,6 +1987,10 @@ static void xdg_toplevel_set_min_size(
         int32_t width,
         int32_t height
     ) {
+	owl_window *window = wl_resource_get_user_data(resource);
+	if (!window) return;
+	window->min_width = width;
+	window->min_height = height;
 }
 
 static void xdg_toplevel_set_maximized(struct wl_client *client, struct wl_resource *resource) {

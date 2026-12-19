@@ -196,6 +196,12 @@ typedef struct owl_window {
 	int geometry_y;
 	int geometry_width;
 	int geometry_height;
+	/* xdg_toplevel size hints, 0 = unset */
+	int min_width;
+	int min_height;
+	int max_width;
+	int max_height;
+	bool has_parent;
 	uint32_t pending_serial;
 	bool pending_configure;
 	struct wl_list link;

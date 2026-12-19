@@ -1002,6 +1002,23 @@ static void toggle_gaps(oxwc_server *server) {
 	arrange(server);
 }
 
+/*
+ * the size the client actually drew: its xdg window geometry when it set one,
+ * else what we asked for. differs from window->width/height when the client
+ * ignores the configure, eg. a fixed size dialog that got tiled
+ */
+static void window_visible_size(owl_window *window, int *w, int *h) {
+	*w = window->geometry_width > 0 ? window->geometry_width : window->width;
+	*h = window->geometry_height > 0 ? window->geometry_height : window->height;
+}
+
+/* dialogs with a parent, and windows that can't be resized, start floating */
+static bool window_wants_float(owl_window *window) {
+	if (window->has_parent) return true;
+	return window->min_width > 0 && window->min_width == window->max_width
+		&& window->min_height > 0 && window->min_height == window->max_height;
+}
+
 static void place_floating(oxwc_server *server, oxwc_toplevel *t, rect area) {
 	int w = t->float_w;
 	int h = t->float_h;
@@ -1032,8 +1049,10 @@ static void set_floating(oxwc_server *server, oxwc_toplevel *t, bool floating) {
 	if (!floating) return;
 
 	rect area = get_usable_area(server, t->output);
-	int w = t->window->width > 0 ? t->window->width : area.w / 2;
-	int h = t->window->height > 0 ? t->window->height : area.h / 2;
+	int w, h;
+	window_visible_size(t->window, &w, &h);
+	if (w <= 0) w = area.w / 2;
+	if (h <= 0) h = area.h / 2;
 	if (area.w > 0 && w > area.w) w = area.w;
 	if (area.h > 0 && h > area.h) h = area.h;
 	t->float_w = w;
@@ -1078,6 +1097,8 @@ static void on_window_create(owl_display *display, owl_window *window, void *dat
 	if (!toplevel) return;
 
 	window->user_data = toplevel;
+
+	if (window_wants_float(window)) set_floating(server, toplevel, true);
 
 	oxwc_window_rule *rule = find_window_rule(server, window);
 	if (rule) {
@@ -1312,8 +1333,8 @@ static void on_render_window(owl_display *display, owl_window *window, void *dat
 
 	int x = window->x;
 	int y = window->y;
-	int w = window->width;
-	int h = window->height;
+	int w, h;
+	window_visible_size(window, &w, &h);
 	oxwc_output_state *state = get_output_state(server, toplevel->output);
 	bool is_focused = state && toplevel == state->focused;
 	const oxwc_config *c = &server->config;
