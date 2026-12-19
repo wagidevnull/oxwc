@@ -274,7 +274,7 @@ static void draw_text(
 	pango_layout_set_text(layout, text, -1);
 	int w, h;
 	pango_layout_get_pixel_size(layout, &w, &h);
-	cairo_set_source_rgb(cr, color[0], color[1], color[2]);
+	cairo_set_source_rgba(cr, color[0], color[1], color[2], color[3]);
 	cairo_move_to(cr, x, (height - h) / 2.0);
 	pango_cairo_show_layout(cr, layout);
 }
@@ -298,8 +298,10 @@ static void draw_output(bar_output *output) {
 	pango_layout_set_font_description(layout, bar->font);
 
 	int H = output->height;
-	cairo_set_source_rgb(cr, cfg->scheme_normal.bg[0], cfg->scheme_normal.bg[1], cfg->scheme_normal.bg[2]);
+	cairo_set_operator(cr, CAIRO_OPERATOR_SOURCE);
+	cairo_set_source_rgba(cr, cfg->scheme_normal.bg[0], cfg->scheme_normal.bg[1], cfg->scheme_normal.bg[2], cfg->scheme_normal.bg[3]);
 	cairo_paint(cr);
+	cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
 
 	int x = 0;
 	int index = 0;
@@ -325,12 +327,15 @@ static void draw_output(bar_output *output) {
 		text_size(layout, workspace->name, &tw, &th);
 		int w = tw + 2 * TAG_PAD;
 
-		cairo_set_source_rgb(cr, scheme->bg[0], scheme->bg[1], scheme->bg[2]);
+		/* SOURCE so a translucent tag colour replaces the bar background instead of stacking on it */
+		cairo_set_operator(cr, CAIRO_OPERATOR_SOURCE);
+		cairo_set_source_rgba(cr, scheme->bg[0], scheme->bg[1], scheme->bg[2], scheme->bg[3]);
 		cairo_rectangle(cr, x, 0, w, H);
 		cairo_fill(cr);
-		cairo_set_source_rgb(cr, scheme->underline[0], scheme->underline[1], scheme->underline[2]);
+		cairo_set_source_rgba(cr, scheme->underline[0], scheme->underline[1], scheme->underline[2], scheme->underline[3]);
 		cairo_rectangle(cr, x, H - UNDERLINE_H, w, UNDERLINE_H);
 		cairo_fill(cr);
+		cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
 		draw_text(cr, layout, workspace->name, x + TAG_PAD, H, scheme->fg, 0);
 
 		if (output->tag_count < MAX_TAG_SLOTS) {
@@ -365,7 +370,7 @@ static void draw_output(bar_output *output) {
 		b->x = right;
 		b->width = w;
 		if (b->underline) {
-			cairo_set_source_rgb(cr, b->color[0], b->color[1], b->color[2]);
+			cairo_set_source_rgba(cr, b->color[0], b->color[1], b->color[2], b->color[3]);
 			cairo_rectangle(cr, right + BAR_PAD, H - UNDERLINE_H, tw, UNDERLINE_H);
 			cairo_fill(cr);
 		}
@@ -978,7 +983,7 @@ static void overlay_draw(bar *bar) {
 
 	cairo_set_source_rgba(cr, cfg->scheme_normal.bg[0], cfg->scheme_normal.bg[1], cfg->scheme_normal.bg[2], 0.95);
 	cairo_paint(cr);
-	cairo_set_source_rgb(cr, cfg->scheme_selected.bg[0], cfg->scheme_selected.bg[1], cfg->scheme_selected.bg[2]);
+	cairo_set_source_rgba(cr, cfg->scheme_selected.bg[0], cfg->scheme_selected.bg[1], cfg->scheme_selected.bg[2], cfg->scheme_selected.bg[3]);
 	cairo_set_line_width(cr, 2);
 	cairo_rectangle(cr, 1, 1, bar->overlay_width - 2, bar->overlay_height - 2);
 	cairo_stroke(cr);
@@ -1008,7 +1013,7 @@ static void overlay_draw(bar *bar) {
 		pango_layout_set_width(layout, -1);
 		pango_layout_set_ellipsize(layout, PANGO_ELLIPSIZE_NONE);
 		pango_layout_set_text(layout, bar->keybinds[i].keys, -1);
-		cairo_set_source_rgb(cr, cfg->scheme_selected.bg[0], cfg->scheme_selected.bg[1], cfg->scheme_selected.bg[2]);
+		cairo_set_source_rgba(cr, cfg->scheme_selected.bg[0], cfg->scheme_selected.bg[1], cfg->scheme_selected.bg[2], cfg->scheme_selected.bg[3]);
 		cairo_move_to(cr, x, y);
 		pango_cairo_show_layout(cr, layout);
 
@@ -1016,7 +1021,7 @@ static void overlay_draw(bar *bar) {
 		pango_layout_set_width(layout, max_w > 0 ? max_w * PANGO_SCALE : -1);
 		pango_layout_set_ellipsize(layout, PANGO_ELLIPSIZE_END);
 		pango_layout_set_text(layout, label, -1);
-		cairo_set_source_rgb(cr, cfg->scheme_normal.fg[0], cfg->scheme_normal.fg[1], cfg->scheme_normal.fg[2]);
+		cairo_set_source_rgba(cr, cfg->scheme_normal.fg[0], cfg->scheme_normal.fg[1], cfg->scheme_normal.fg[2], cfg->scheme_normal.fg[3]);
 		cairo_move_to(cr, x + key_w + BAR_PAD, y);
 		pango_cairo_show_layout(cr, layout);
 	}

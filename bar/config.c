@@ -8,13 +8,18 @@
 #include <sys/socket.h>
 #include <sys/un.h>
 
+/* accepts #rrggbb or #rrggbbaa */
 static void set_color(float *out, const char *str) {
-	if (!str || str[0] != '#' || strlen(str) != 7) return;
-	unsigned int r, g, b;
+	if (!str || str[0] != '#') return;
+	size_t len = strlen(str);
+	if (len != 7 && len != 9) return;
+	unsigned int r, g, b, a = 255;
 	if (sscanf(str + 1, "%02x%02x%02x", &r, &g, &b) != 3) return;
+	if (len == 9 && sscanf(str + 7, "%02x", &a) != 1) return;
 	out[0] = r / 255.0f;
 	out[1] = g / 255.0f;
 	out[2] = b / 255.0f;
+	out[3] = a / 255.0f;
 }
 
 static void set_scheme(

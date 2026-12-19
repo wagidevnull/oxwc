@@ -11,9 +11,9 @@
 #define BAR_MAX_KEYBINDS 256
 
 typedef struct {
-	float fg[3];
-	float bg[3];
-	float underline[3];
+	float fg[4];
+	float bg[4];
+	float underline[4];
 } bar_scheme;
 
 typedef enum {
@@ -35,7 +35,7 @@ typedef struct {
 	char *battery_name;
 	char *click;
 	int interval;
-	float color[3];
+	float color[4];
 	bool underline;
 	char text[512];
 	time_t next_update;
