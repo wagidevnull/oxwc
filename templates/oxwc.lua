@@ -274,6 +274,16 @@ function oxwc.border.set_focused_color(color) end
 ---@param color string "#rrggbb"
 function oxwc.border.set_unfocused_color(color) end
 
+---@class oxwc.BorderRing
+---@field width integer Pixels
+---@field focused string "#rrggbb"
+---@field unfocused? string "#rrggbb", defaults to focused
+
+---Draw several nested bands instead of one, listed from the outside in.
+---Replaces set_width and the border colours; an empty table turns it off.
+---@param rings oxwc.BorderRing[]
+function oxwc.border.set_rings(rings) end
+
 ---@class oxwc.gaps
 oxwc.gaps = {}
 

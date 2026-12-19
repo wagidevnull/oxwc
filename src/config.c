@@ -607,6 +607,37 @@ static int l_border_set_unfocused_color(lua_State *L) {
 	return 0;
 }
 
+/* oxwc.border.set_rings({ { width = 6, focused = "#..", unfocused = "#.." }, ... })
+ * Rings are listed from the outside in; unfocused defaults to focused.
+ * An empty table goes back to the single band. */
+static int l_border_set_rings(lua_State *L) {
+	luaL_checktype(L, 1, LUA_TTABLE);
+	oxwc_config *c = cfg(L);
+	int n = (int)lua_rawlen(L, 1);
+	if (n > OXWC_MAX_BORDER_RINGS) return luaL_error(L, "at most %d border rings", OXWC_MAX_BORDER_RINGS);
+	oxwc_border_ring rings[OXWC_MAX_BORDER_RINGS];
+	for (int i = 0; i < n; i++) {
+		lua_rawgeti(L, 1, i + 1);
+		if (!lua_istable(L, -1)) return luaL_error(L, "border ring %d: expected a table", i + 1);
+		lua_getfield(L, -1, "width");
+		int w = (int)lua_tointeger(L, -1);
+		lua_pop(L, 1);
+		if (w <= 0) return luaL_error(L, "border ring %d: width must be a positive integer", i + 1);
+		rings[i].width = w;
+		lua_getfield(L, -1, "focused");
+		const char *f = lua_tostring(L, -1);
+		if (!parse_color(f, rings[i].focused)) return luaL_error(L, "border ring %d: bad focused color, expected #rrggbb", i + 1);
+		lua_pop(L, 1);
+		lua_getfield(L, -1, "unfocused");
+		const char *u = lua_isnil(L, -1) ? f : lua_tostring(L, -1);
+		if (!parse_color(u, rings[i].unfocused)) return luaL_error(L, "border ring %d: bad unfocused color, expected #rrggbb", i + 1);
+		lua_pop(L, 2);
+	}
+	memcpy(c->border_rings, rings, sizeof(rings[0]) * n);
+	c->border_ring_count = n;
+	return 0;
+}
+
 static int l_gaps_set_inner(lua_State *L) {
 	cfg(L)->gap_inner = (int)luaL_checkinteger(L, 1);
 	return 0;
@@ -1036,6 +1067,7 @@ static const luaL_Reg border_funcs[] = {
 	{"set_width", l_border_set_width},
 	{"set_focused_color", l_border_set_focused_color},
 	{"set_unfocused_color", l_border_set_unfocused_color},
+	{"set_rings", l_border_set_rings},
 	{NULL, NULL},
 };
 

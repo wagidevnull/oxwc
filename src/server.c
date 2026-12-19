@@ -1272,6 +1272,19 @@ static void on_layer_surface_unmap(owl_display *display, owl_layer_surface *surf
 	}
 }
 
+/* Draw a band bw wide around the rect, starting inset pixels outside it. */
+static void draw_ring(int x, int y, int w, int h, int bw, int inset, const float *c) {
+	if (bw <= 0) return;
+	x -= inset;
+	y -= inset;
+	w += 2 * inset;
+	h += 2 * inset;
+	owl_render_rect(x - bw, y - bw, w + 2 * bw, bw, c[0], c[1], c[2], c[3]);
+	owl_render_rect(x - bw, y + h, w + 2 * bw, bw, c[0], c[1], c[2], c[3]);
+	owl_render_rect(x - bw, y, bw, h, c[0], c[1], c[2], c[3]);
+	owl_render_rect(x + w, y, bw, h, c[0], c[1], c[2], c[3]);
+}
+
 static void on_render_window(owl_display *display, owl_window *window, void *data) {
 	oxwc_server *server = data;
 	oxwc_toplevel *toplevel = window->user_data;
@@ -1282,16 +1295,23 @@ static void on_render_window(owl_display *display, owl_window *window, void *dat
 	int y = window->y;
 	int w = window->width;
 	int h = window->height;
-	int bw = server->config.border_width;
-
 	oxwc_output_state *state = get_output_state(server, toplevel->output);
 	bool is_focused = state && toplevel == state->focused;
-	const float *color = is_focused ? server->config.border_focused : server->config.border_unfocused;
+	const oxwc_config *c = &server->config;
 
-	owl_render_rect(x - bw, y - bw, w + 2 * bw, bw, color[0], color[1], color[2], color[3]);
-	owl_render_rect(x - bw, y + h, w + 2 * bw, bw, color[0], color[1], color[2], color[3]);
-	owl_render_rect(x - bw, y, bw, h, color[0], color[1], color[2], color[3]);
-	owl_render_rect(x + w, y, bw, h, color[0], color[1], color[2], color[3]);
+	if (c->border_ring_count == 0) {
+		const float *color = is_focused ? c->border_focused : c->border_unfocused;
+		draw_ring(x, y, w, h, c->border_width, 0, color);
+		return;
+	}
+
+	/* Rings are listed outside in; draw from the window outwards. */
+	int inset = 0;
+	for (int i = c->border_ring_count - 1; i >= 0; i--) {
+		const oxwc_border_ring *r = &c->border_rings[i];
+		draw_ring(x, y, w, h, r->width, inset, is_focused ? r->focused : r->unfocused);
+		inset += r->width;
+	}
 }
 
 static bool gestures_active(oxwc_server *server) {

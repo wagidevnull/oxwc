@@ -16,6 +16,7 @@ typedef struct lua_State lua_State;
 #define OXWC_MAX_AUTOSTART 32
 #define OXWC_MAX_CHORD 4
 #define OXWC_MAX_BAR_BLOCKS 16
+#define OXWC_MAX_BORDER_RINGS 8
 
 typedef enum {
 	ACTION_NONE,
@@ -161,6 +162,12 @@ typedef struct {
 } oxwc_bar_config;
 
 typedef struct {
+	int width;
+	float focused[4];
+	float unfocused[4];
+} oxwc_border_ring;
+
+typedef struct {
 	int gap_inner;
 	int gap_outer;
 	bool smart_gaps;
@@ -168,6 +175,9 @@ typedef struct {
 	int border_width;
 	float border_focused[4];
 	float border_unfocused[4];
+	/* When ring_count > 0 the rings, outermost first, replace the single band. */
+	oxwc_border_ring border_rings[OXWC_MAX_BORDER_RINGS];
+	int border_ring_count;
 	int repeat_rate;
 	int repeat_delay;
 	uint32_t modkey;
