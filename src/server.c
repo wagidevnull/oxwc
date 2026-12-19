@@ -454,6 +454,12 @@ void arrange_output(oxwc_server *server, owl_output *output, bool adjust_scroll)
 		}
 	}
 
+	/* focused tiled window goes above other tiles (matters when it overflows its
+	 * slot), then floats are raised above it */
+	if (state->focused && is_tiled(state->focused)) {
+		owl_window_raise(state->focused->window);
+	}
+
 	for (t = server->toplevels; t; t = t->next) {
 		if (t->output == output && is_visible(t) && t->is_floating) {
 			owl_window_set_tiled(t->window, false);
@@ -1904,33 +1910,34 @@ void toplevel_focus(oxwc_toplevel *toplevel) {
 	server_broadcast_outputs(server, false);
 }
 
+/**
+ * hit area is what is actually drawn: a client bigger than its slot (min size
+ * larger than the tile) spills over its neighbours, so it must own that area too
+ */
 static bool toplevel_contains(oxwc_toplevel *toplevel, int x, int y) {
-	int wx = toplevel->window->x;
-	int wy = toplevel->window->y;
-	int ww = toplevel->window->width;
-	int wh = toplevel->window->height;
-	return x >= wx && x < wx + ww && y >= wy && y < wy + wh;
+	owl_window *w = toplevel->window;
+	int ww = w->geometry_width > w->width ? w->geometry_width : w->width;
+	int wh = w->geometry_height > w->height ? w->geometry_height : w->height;
+	return x >= w->x && x < w->x + ww && y >= w->y && y < w->y + wh;
 }
 
 /**
- * checks fullscreen first, then floating, then tiled
+ * checks fullscreen first, then floating, then tiled. within each class the
+ * topmost window in owl's stacking order wins, so input matches what is drawn
  */
 oxwc_toplevel *toplevel_at(oxwc_server *server, int x, int y) {
 	owl_output *output = owl_output_at(server->display, x, y);
-	oxwc_toplevel *toplevel;
-	for (toplevel = server->toplevels; toplevel; toplevel = toplevel->next) {
-		if (toplevel->output != output) continue;
-		if (is_visible(toplevel) && toplevel->is_fullscreen && toplevel_contains(toplevel, x, y))
-			return toplevel;
-	}
-	for (toplevel = server->toplevels; toplevel; toplevel = toplevel->next) {
-		if (is_visible(toplevel) && toplevel->is_floating && toplevel_contains(toplevel, x, y))
-			return toplevel;
-	}
-	for (toplevel = server->toplevels; toplevel; toplevel = toplevel->next) {
-		if (toplevel->output != output) continue;
-		if (is_tiled(toplevel) && toplevel_contains(toplevel, x, y))
-			return toplevel;
+	int count = 0;
+	owl_window **windows = owl_display_get_windows(server->display, &count);
+	for (int pass = 0; pass < 3; pass++) {
+		for (int i = 0; i < count; i++) {
+			oxwc_toplevel *toplevel = windows[i]->user_data;
+			if (!toplevel || !is_visible(toplevel)) continue;
+			bool match = pass == 0 ? toplevel->is_fullscreen && toplevel->output == output
+			           : pass == 1 ? toplevel->is_floating && !toplevel->is_fullscreen
+			           : is_tiled(toplevel) && toplevel->output == output;
+			if (match && toplevel_contains(toplevel, x, y)) return toplevel;
+		}
 	}
 	return NULL;
 }

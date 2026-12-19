@@ -169,8 +169,11 @@ static owl_window *find_window_at(
             continue;
         }
         if (window->output && window->output != output) continue;
-        if (x >= window->x && x < window->x + window->width &&
-            y >= window->y && y < window->y + window->height) {
+        /* a client drawn bigger than its configured size owns what it draws */
+        int w = window->geometry_width > window->width ? window->geometry_width : window->width;
+        int h = window->geometry_height > window->height ? window->geometry_height : window->height;
+        if (x >= window->x && x < window->x + w &&
+            y >= window->y && y < window->y + h) {
             return window;
         }
     }
