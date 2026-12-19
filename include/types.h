@@ -39,8 +39,6 @@ typedef struct {
 	float value;
 } oxwc_width;
 
-#define OXWC_PRESET_COUNT 3
-static const float oxwc_width_presets[OXWC_PRESET_COUNT] = { 1.0f/3.0f, 0.5f, 2.0f/3.0f };
 
 #define OXWC_FOCUS_STACK_SIZE 64
 
@@ -93,7 +91,7 @@ struct oxwc_toplevel {
 	int float_w;
 	int float_h;
 	oxwc_width width;
-	int preset_index;
+	oxwc_width pre_max_width;
 	oxwc_toplevel *next;
 	oxwc_toplevel *prev;
 };

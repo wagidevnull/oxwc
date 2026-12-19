@@ -199,6 +199,11 @@ static void config_set_defaults(oxwc_config *config) {
 		config->layout_symbols[i] = strdup(default_layout_symbols[i]);
 	}
 	config->master_factor = 0.55f;
+	config->default_width = 0.5f;
+	config->width_presets[0] = 1.0f / 3.0f;
+	config->width_presets[1] = 0.5f;
+	config->width_presets[2] = 2.0f / 3.0f;
+	config->width_preset_count = 3;
 	config->num_master = 1;
 	config->floating_position = OXWC_FLOAT_CENTER;
 	config->tap_to_click = true;
@@ -672,6 +677,42 @@ static int l_layout_set_master_factor(lua_State *L) {
 	return 0;
 }
 
+static float check_width(lua_State *L, int idx) {
+	lua_Number w = luaL_checknumber(L, idx);
+	if (w < 0.1 || w > 1.0) return (float)luaL_error(L, "width must be between 0.1 and 1.0");
+	return (float)w;
+}
+
+static int l_scroll_set_default_width(lua_State *L) {
+	cfg(L)->default_width = check_width(L, 1);
+	return 0;
+}
+
+/**
+ * widths that super+minus/equal step through, smallest to largest
+ */
+static int l_scroll_set_width_presets(lua_State *L) {
+	luaL_checktype(L, 1, LUA_TTABLE);
+	float tmp[OXWC_MAX_WIDTH_PRESETS];
+	int n = 0;
+	lua_Integer len = luaL_len(L, 1);
+	for (lua_Integer i = 1; i <= len && n < OXWC_MAX_WIDTH_PRESETS; i++) {
+		lua_geti(L, 1, i);
+		tmp[n++] = check_width(L, -1);
+		lua_pop(L, 1);
+	}
+	if (n == 0) return luaL_error(L, "width presets must not be empty");
+	for (int i = 1; i < n; i++) {
+		for (int j = i; j > 0 && tmp[j - 1] > tmp[j]; j--) {
+			float t = tmp[j]; tmp[j] = tmp[j - 1]; tmp[j - 1] = t;
+		}
+	}
+	oxwc_config *c = cfg(L);
+	memcpy(c->width_presets, tmp, sizeof(float) * n);
+	c->width_preset_count = n;
+	return 0;
+}
+
 static int l_layout_set_num_master(lua_State *L) {
 	cfg(L)->num_master = (int)luaL_checkinteger(L, 1);
 	return 0;
@@ -1099,8 +1140,8 @@ static const luaL_Reg key_funcs[] = {
 };
 
 static const luaL_Reg scroll_funcs[] = {
-	{"set_default_width", l_noop},
-	{"set_width_presets", l_noop},
+	{"set_default_width", l_scroll_set_default_width},
+	{"set_width_presets", l_scroll_set_width_presets},
 	{"set_gesture_enabled", l_noop},
 	{"set_gesture_fingers", l_noop},
 	{"set_gesture_speed", l_noop},

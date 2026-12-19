@@ -349,11 +349,11 @@ function oxwc.key.chord(mods, key, ...) end
 ---@class oxwc.scroll
 oxwc.scroll = {}
 
----Accepted for oxwm compatibility, no effect yet
+---Width new windows open at in the scrolling layout, as a fraction of the screen (0.1 to 1.0, default 0.5)
 ---@param width number
 function oxwc.scroll.set_default_width(width) end
 
----Accepted for oxwm compatibility, no effect yet
+---Widths that oxwc.layout.cycle_width steps through, e.g. { 1/3, 0.5, 2/3, 1.0 } (up to 8; default { 1/3, 0.5, 2/3 })
 ---@param presets number[]
 function oxwc.scroll.set_width_presets(presets) end
 

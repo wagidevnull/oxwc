@@ -6,6 +6,8 @@
 #include <xkbcommon/xkbcommon.h>
 #include <owl/owl.h>
 
+#define OXWC_MAX_WIDTH_PRESETS 8
+
 typedef struct oxwc_server oxwc_server;
 typedef struct lua_State lua_State;
 
@@ -200,6 +202,9 @@ typedef struct {
 	bool tag_layout_set[OXWC_MAX_TAGS];
 	char *layout_symbols[OXWC_LAYOUT_COUNT];
 	float master_factor;
+	float default_width;
+	float width_presets[OXWC_MAX_WIDTH_PRESETS];
+	int width_preset_count;
 	int num_master;
 	oxwc_float_position floating_position;
 

@@ -891,16 +891,35 @@ static void toggle_fullscreen(oxwc_server *server) {
 	owl_window_set_fullscreen(t->window, !t->window->fullscreen);
 }
 
+static void adjust_master_factor(oxwc_server *server, int percent);
+
+/**
+ * steps the focused column to the next wider/narrower preset, stopping at
+ * the ends. in tiling there are no columns, so it resizes the master area
+ */
 static void toggle_width(oxwc_server *server, int dir) {
+	if (current_tag_state(server)->layout != OXWC_LAYOUT_SCROLLING) {
+		adjust_master_factor(server, dir >= 0 ? 5 : -5);
+		return;
+	}
 	oxwc_toplevel *t = get_focused(server);
 	if (!t || t->is_floating) return;
 
-	t->preset_index += dir;
-	if (t->preset_index >= OXWC_PRESET_COUNT) t->preset_index = 0;
-	if (t->preset_index < 0) t->preset_index = OXWC_PRESET_COUNT - 1;
+	const oxwc_config *c = &server->config;
+	float cur = t->width.type == OXWC_WIDTH_PROPORTION ? t->width.value : c->default_width;
+	float next = cur;
+	if (dir >= 0) {
+		for (int i = 0; i < c->width_preset_count; i++) {
+			if (c->width_presets[i] > cur + 0.01f) { next = c->width_presets[i]; break; }
+		}
+	} else {
+		for (int i = c->width_preset_count - 1; i >= 0; i--) {
+			if (c->width_presets[i] < cur - 0.01f) { next = c->width_presets[i]; break; }
+		}
+	}
 
 	t->width.type = OXWC_WIDTH_PROPORTION;
-	t->width.value = oxwc_width_presets[t->preset_index];
+	t->width.value = next;
 	arrange(server);
 }
 
@@ -909,10 +928,12 @@ static void maximize(oxwc_server *server) {
 	if (!t || t->is_floating) return;
 
 	if (t->width.type == OXWC_WIDTH_PROPORTION && t->width.value >= 0.99f) {
-		t->preset_index = 1;
-		t->width.value = oxwc_width_presets[1];
+		/* restore the width it had before, or half if it opened full */
+		t->width = t->pre_max_width.value > 0.0f && t->pre_max_width.value < 0.99f
+			? t->pre_max_width
+			: (oxwc_width){ OXWC_WIDTH_PROPORTION, 0.5f };
 	} else {
-		t->preset_index = -1;
+		t->pre_max_width = t->width;
 		t->width.type = OXWC_WIDTH_PROPORTION;
 		t->width.value = 1.0f;
 	}
@@ -959,7 +980,6 @@ static void adjust_master_factor(oxwc_server *server, int percent) {
 		if (v > 1.0f) v = 1.0f;
 		t->width.type = OXWC_WIDTH_PROPORTION;
 		t->width.value = v;
-		t->preset_index = -1;
 		arrange(server);
 		return;
 	}
@@ -1074,7 +1094,6 @@ static void on_window_create(owl_display *display, owl_window *window, void *dat
 				toplevel->width.type = OXWC_WIDTH_FIXED;
 				toplevel->width.value = rule->width;
 			}
-			toplevel->preset_index = -1;
 		}
 		if (rule->focus && !is_visible(toplevel)) {
 			set_output_tagset(server, get_output_state(server, toplevel->output), toplevel->tags);
@@ -1782,9 +1801,8 @@ oxwc_toplevel *toplevel_create(oxwc_server *server, owl_window *window) {
 	oxwc_output_state *active = get_active_state(server);
 	toplevel->tags = active ? active->tagset : 1;
 	toplevel->is_fullscreen = false;
-	toplevel->preset_index = 1;
 	toplevel->width.type = OXWC_WIDTH_PROPORTION;
-	toplevel->width.value = oxwc_width_presets[1];
+	toplevel->width.value = server->config.default_width;
 	toplevel->output = server->active_output;
 
 	oxwc_output_state *state = get_output_state(server, toplevel->output);
